@@ -9,6 +9,7 @@
 ## Controls
 
 - **⬆/W** accelerate · **⬇/S** brake · **⬅➡/A D** steer (or hold the mouse left/right; centre floors it)
+- **Touch:** one thumb steers, the other holds the centre for gas; two thumbs down drifts, a top-of-screen tap fires your item
 - **SHIFT + steer** drift — release a charged drift for a boost
 - **SPACE** use your item · **P** pause · **M** mute · **R** restart · **ENTER** start
 
