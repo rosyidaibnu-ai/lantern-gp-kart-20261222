@@ -1,56 +1,58 @@
-// Item boxes and what they hand out. The draw is weighted by race
-// position so the cup stays close: the leader mostly pulls defence,
-// the back of the field pulls comebacks. Effects themselves are
-// applied in karts.js; this file owns the lottery and the timers.
+// Lantern boxes and the lottery inside them. The draw is weighted by
+// race position so the cup stays close: the leader mostly pulls
+// defence, midfield pulls pace, and the tail pulls genuine comebacks
+// — a magnet to reel the pack in, a sparkler rocket to clear a path.
+// A fresh pickup spins in the slot for a beat before it can fire,
+// which is the half-second of hope every kart racer runs on.
 
 import {
-  BOOST_TIME, ITEM_RESPAWN, MAGNET_TIME, SHIELD_TIME, overlap,
+  BOOST_TIME, ITEM_KEYS, ITEM_RESPAWN, MAGNET_TIME, SHIELD_TIME, overlap,
 } from './config.js';
 import { sfx } from './audio.js';
 
-// Weights per position band: [pepper, shield, ink, magnet].
-const WEIGHTS = [
-  [3, 5, 4, 0],   // 1st: defend the lead
-  [4, 3, 3, 1],   // 2nd-3rd
-  [5, 2, 2, 3],   // midfield
-  [4, 1, 1, 6],   // tail: reel somebody in
+// Weights per position band, in ITEM_KEYS order:
+// [pepper, shield, ink, rocket, magnet].
+const POSITION_WEIGHTS = [
+  [3, 5, 4, 0, 0],   // 1st: defend the lead, no free speed
+  [4, 3, 3, 2, 1],   // 2nd–3rd: fight, but fairly
+  [5, 2, 2, 3, 3],   // midfield: pace and a punch
+  [4, 1, 1, 4, 6],   // tail: reel somebody in, hard
 ];
 
 export function drawItem(place, rng) {
   const band = place <= 1 ? 0 : place <= 3 ? 1 : place <= 6 ? 2 : 3;
-  const weights = WEIGHTS[band];
-  const keys = ['pepper', 'shield', 'ink', 'magnet'];
+  const weights = POSITION_WEIGHTS[band];
   let total = 0;
   for (const w of weights) total += w;
   let roll = rng() * total;
-  for (let i = 0; i < keys.length; i++) {
+  for (let i = 0; i < ITEM_KEYS.length; i++) {
     roll -= weights[i];
-    if (roll <= 0) return keys[i];
+    if (roll <= 0) return ITEM_KEYS[i];
   }
   return 'pepper';
 }
 
-// A kart crossing a live box with empty hands picks the item up.
-// Returns true when the player grabbed one (for the HUD flash).
+// A kart crossing a live box with empty hands takes the prize. The
+// slot spins for 0.65s (kart.itemSpin) before the item can fire.
 export function collectBoxes(kart, segment, place, rng, isPlayer) {
   if (kart.item || kart.spin > 0) return false;
   for (const box of segment.boxes) {
     if (box.takenFor > 0) continue;
-    if (overlap(kart.offset, 0.42, box.offset, 0.34, 1)) {
-      box.takenFor = ITEM_RESPAWN;
-      kart.item = drawItem(place, rng);
-      kart.itemFlash = 1.6;
-      if (isPlayer) sfx.itemPickup();
-      return isPlayer;
-    }
+    if (!overlap(kart.offset, 0.42, box.offset, 0.34, 1)) continue;
+    box.takenFor = ITEM_RESPAWN;
+    kart.item = drawItem(place, rng);
+    kart.itemSpin = 0.65;
+    kart.itemFlash = 1.6;
+    if (isPlayer) sfx.itemPickup();
+    return isPlayer;
   }
   return false;
 }
 
-// Fire the held item. `dropInk(segment, offset)` is supplied by the
-// race so items.js never has to know the track layout.
-export function useItem(kart, dropInk, isPlayer) {
-  if (!kart.item || kart.spin > 0) return false;
+// Fire the held item. Track-bound effects arrive as callbacks from
+// the race (dropInk, launchRocket) so this file never needs the map.
+export function useItem(kart, effects, isPlayer) {
+  if (!kart.item || kart.spin > 0 || kart.itemSpin > 0) return false;
   const kind = kart.item;
   kart.item = null;
   if (kind === 'pepper') {
@@ -60,18 +62,23 @@ export function useItem(kart, dropInk, isPlayer) {
     kart.shield = SHIELD_TIME;
     if (isPlayer) sfx.shieldUp();
   } else if (kind === 'magnet') {
+    // The magnet is a stronger, longer pull than a plain pepper:
+    // it is the tail-ender's ticket back into the fight.
     kart.magnet = MAGNET_TIME;
-    kart.boost = Math.max(kart.boost, MAGNET_TIME * 0.8);
-    if (isPlayer) sfx.boost();
+    kart.boost = Math.max(kart.boost, MAGNET_TIME * 0.85);
+    if (isPlayer) sfx.magnetPull();
+  } else if (kind === 'rocket') {
+    effects.launchRocket(kart);
+    if (isPlayer) sfx.rocketLaunch();
   } else if (kind === 'ink') {
-    dropInk(kart);
+    effects.dropInk(kart);
     if (isPlayer) sfx.inkDrop();
   }
   return true;
 }
 
-// Tick box respawns and ink puddle lifetimes across the whole track.
-// Only segments near karts matter, but the loop is tiny either way.
+// Box respawns and ink-puddle lifetimes tick across the whole loop;
+// only slices near karts matter, but the sweep is tiny either way.
 export function tickTrackItems(track, dt) {
   for (const seg of track.segments) {
     for (const box of seg.boxes) {

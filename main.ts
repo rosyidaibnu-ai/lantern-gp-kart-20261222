@@ -1,7 +1,7 @@
 // Lantern GP hand-in program (Node 22, standard library only).
-// The game itself is the static game/ folder beside this file: plain
-// HTML and ES modules a desktop browser loads offline, no build step
-// and no network request. This program copies game/ and screenshots/
+// The game is the static game/ folder beside this file: plain HTML
+// and ES modules a desktop browser plays offline, no build step and
+// no network request. This program copies game/ and screenshots/
 // into /output and writes /output/dossier.json with the vendored
 // make.fun library, byte for byte as the gate rebuilds it.
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -18,12 +18,16 @@ import type { DossierCaps } from './vendor/makefun-game.ts';
 const repoRoot = fileURLToPath(new URL('.', import.meta.url));
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(outputDir, { recursive: true });
-cpSync(join(repoRoot, 'game'), join(outputDir, 'game'), { recursive: true });
-mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
-if (existsSync(join(repoRoot, 'screenshots'))) {
-  cpSync(join(repoRoot, 'screenshots'), join(outputDir, 'screenshots'), { recursive: true });
+function copyIntoOutput(name: string): void {
+  const from = join(repoRoot, name);
+  if (!existsSync(from)) return;
+  mkdirSync(join(outputDir, name), { recursive: true });
+  cpSync(from, join(outputDir, name), { recursive: true });
 }
+
+mkdirSync(outputDir, { recursive: true });
+copyIntoOutput('game');
+copyIntoOutput('screenshots');
 
 const caps: DossierCaps = {
   text_max_bytes: 163840,

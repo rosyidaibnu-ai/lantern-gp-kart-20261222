@@ -1,13 +1,13 @@
-// Lantern GP boot: canvas, fixed-step loop, screen flow
+// Lantern GP boot: canvas, fixed-step simulation, screen flow
 // (title → countdown → racing → results), parallax bookkeeping,
-// best-finish storage and the ?shot= screenshot scenes.
+// best-finish storage, music ticking and the ?shot= scenes.
 
 import { BEST_KEY, MAX_SPEED, VIEW_H, VIEW_W } from './config.js';
 import { buildTrack, segmentAt } from './track.js';
 import { makeRace, playerOf, startRace, updateRace } from './karts.js';
 import { render } from './render.js';
 import { makeInput } from './input.js';
-import { ensureAudio, setEngine, toggleMute } from './audio.js';
+import { ensureAudio, setEngine, tickMusic, toggleMute } from './audio.js';
 import { stageShot } from './shots.js';
 
 const canvas = document.getElementById('game');
@@ -25,7 +25,7 @@ try {
   if (raw) best = JSON.parse(raw);
 } catch { best = null; }
 
-// Title backdrop: the grid staged behind the menu.
+// Title backdrop: the grid staged behind the menu, karts at rest.
 startRace(race, track);
 race.phase = 'title';
 
@@ -62,6 +62,11 @@ const controls = makeInput(canvas, (action, event) => {
   }
 });
 
+// Tabbing away mid-race pauses instead of returning to a wall.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && race.phase === 'racing' && !shot) race.phase = 'paused';
+});
+
 let last = performance.now();
 let accumulator = 0;
 const STEP = 1 / 60;
@@ -78,6 +83,7 @@ function frame(now) {
   while (accumulator >= STEP) {
     accumulator -= STEP;
     if (shot) break; // screenshot scenes hold their staged frame
+    controls.pollGamepad();
     const input = { ...controls.held, itemPressed: controls.consumeItemPress() };
     const wasPhase = race.phase;
     updateRace(race, track, input, STEP);
@@ -87,6 +93,7 @@ function frame(now) {
     const speedPct = player.speed / MAX_SPEED;
     view.sky += curve * speedPct * STEP * 14;
     view.hill += curve * speedPct * STEP * 34;
+    tickMusic(STEP);
     if (wasPhase === 'racing' && race.phase === 'finished' && !savedFinish) {
       savedFinish = true;
       const record = { place: player.place, time: race.time };

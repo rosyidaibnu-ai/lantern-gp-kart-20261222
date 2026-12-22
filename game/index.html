@@ -4,23 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lantern GP — The Ember Coast Kart Cup</title>
+<meta name="description" content="A pseudo-3D kart racer at dusk: eight karts, three laps, item boxes, drift boost, slipstream and a lantern-lit shortcut on the Ember Coast.">
 <style>
-  html, body { margin: 0; padding: 0; height: 100%; background: #160f24; overflow: hidden; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(120% 90% at 50% 20%, #3a1c56 0%, #160f24 70%);
+    overflow: hidden;
+  }
   #stage { display: flex; align-items: center; justify-content: center; height: 100%; }
   canvas {
     width: min(100vw, calc(100vh * 16 / 9));
     height: min(100vh, calc(100vw * 9 / 16));
     display: block;
     background: #241436;
-    box-shadow: 0 0 60px rgba(0, 0, 0, 0.65);
+    border-radius: 6px;
+    box-shadow: 0 0 70px rgba(0, 0, 0, 0.7), 0 0 24px rgba(255, 150, 60, 0.18);
     touch-action: none;
+    cursor: pointer;
   }
 </style>
 </head>
 <body>
 <div id="stage">
-  <canvas id="game" width="1280" height="720"
-    aria-label="Lantern GP kart racer: arrow keys or WASD drive, Shift drifts, Space uses your item, three laps against seven rival karts"></canvas>
+  <canvas id="game" width="1280" height="720" role="img"
+    aria-label="Lantern GP kart racer: arrow keys or WASD drive, Shift drifts for a boost, Space uses your item, three laps against seven rival karts on the Ember Coast"></canvas>
 </div>
 <script type="module" src="src/main.js"></script>
 </body>
